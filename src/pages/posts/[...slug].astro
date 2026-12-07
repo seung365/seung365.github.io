@@ -112,6 +112,18 @@ const showCover = !!entry.data.image && !body.includes(entry.data.image) && !/^\
 
             {licenseConfig.enable && <License title={entry.data.title} slug={entry.slug} pubDate={entry.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
 
+            <!-- 카카오페이 송금 링크는 모바일에서만 열려서 PC에선 QR을 같이 보여준다 -->
+            <div class="mb-6 flex items-center justify-center gap-4 onload-animation">
+                <a href="https://qr.kakaopay.com/FIpC5yjkc" target="_blank" rel="noopener"
+                   class="btn-regular rounded-xl px-5 h-11 text-sm font-bold active:scale-95">
+                    도움이 됐다면 커피 한 잔 ☕
+                </a>
+                <div class="hidden md:flex items-center gap-3 text-xs text-black/50 dark:text-white/50">
+                    <img src="/kakaopay-qr.svg" alt="카카오페이 송금 QR" width="72" height="72" class="rounded-md bg-white p-1" />
+                    <span>PC에서는<br />휴대폰으로 찍어 주세요</span>
+                </div>
+            </div>
+
         </div>
     </div>
 
