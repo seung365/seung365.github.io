@@ -2,6 +2,7 @@
 title: "preconnect, 붙이면 무조건 빨라질까?"
 description: "preconnect 몇 줄로 첫 API 응답을 앞당긴 사례와, 같은 걸 서버 렌더 중심 웹 서비스에 붙이려다 멈춘 이유를 net-log 측정으로 정리했어요."
 published: 2026-12-10T09:00:00+09:00
+draft: true
 tags: ["웹 성능","preconnect","Chrome","Next.js"]
 ---
 
