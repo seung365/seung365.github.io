@@ -147,6 +147,17 @@ const bannerOffset =
 			offset = offset - offset % 4;
 			document.documentElement.style.setProperty('--banner-height-extend', `${offset}px`);
 		</script>
+		{/* 이미지 스켈레톤: 로드(또는 실패)되면 .loaded. head에서 capture로 걸어 swup 전환 뒤 새 이미지도 잡힌다 */}
+		<script is:inline>
+			if (!document.documentElement.classList.contains('js')) {
+				document.documentElement.classList.add('js');
+				for (const type of ['load', 'error']) {
+					document.addEventListener(type, (e) => {
+						if (e.target instanceof HTMLImageElement) e.target.classList.add('loaded');
+					}, true);
+				}
+			}
+		</script>
 		<style define:vars={{
 			configHue,
 			'page-width': `${PAGE_WIDTH}rem`,
