@@ -304,18 +304,12 @@ html.dark {
     #post-list-container > *, #post-list-container img { transition: none; }
 }
 
-/* 이미지 스켈레톤: .js(Layout head 스크립트)가 있을 때만. 로드 전엔 자리를 잡아 글 밀림을 줄인다 */
+/* 이미지 스켈레톤: .js(Layout head 스크립트)가 있을 때만. 본문 이미지 자리는 빌드 때 붙는 width/height(image.domains)가 잡는다 */
 .js .custom-md img:not(.loaded),
 .js #post-list-container img:not(.loaded),
 .js #post-cover img:not(.loaded) {
     background: var(--btn-regular-bg);
     animation: img-skeleton 1.5s ease-in-out infinite;
-}
-/* ponytail: 본문 원격 이미지는 크기 정보가 없어 16:9로 가정. 로드 시 비율 다르면 한 번 바뀜, 없애려면 빌드 때 width/height 주입 */
-.js .custom-md img:not(.loaded) {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
 }
 @keyframes img-skeleton {
     50% { opacity: 0.5; }
