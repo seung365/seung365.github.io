@@ -34,6 +34,11 @@ const className = Astro.props.class;
     .collapsed {
         height: var(--collapsedHeight);
     }
+    .expanded {
+        max-height: 50vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
 </style>
 
 <script>
@@ -48,7 +53,7 @@ const className = Astro.props.class;
             const btn = this.querySelector('.expand-btn');
             const wrapper = this.querySelector(`#${id}`)
             btn!.addEventListener('click', () => {
-                wrapper!.classList.remove('collapsed');
+                wrapper!.classList.replace('collapsed', 'expanded');
                 btn!.classList.add('hidden');
             })
         }
