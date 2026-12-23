@@ -271,6 +271,9 @@ html.dark {
 .custom-md table {
     font-size: 0.95em;
 }
+.custom-md .table-scroll {
+    overflow-x: auto;
+}
 .custom-md :not(pre) > code {
     font-size: 0.88em;
 }

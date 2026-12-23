@@ -22,6 +22,7 @@ import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { rehypeImageSize } from "./src/plugins/rehype-image-size.mjs";
+import { rehypeTableScroll } from "./src/plugins/rehype-table-scroll.mjs";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 
@@ -115,6 +116,7 @@ export default defineConfig({
 		],
 		rehypePlugins: [
 			rehypeImageSize,
+			rehypeTableScroll,
 			rehypeKatex,
 			rehypeSlug,
 			[
