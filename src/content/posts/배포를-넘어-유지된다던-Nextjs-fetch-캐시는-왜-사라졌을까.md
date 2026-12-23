@@ -92,7 +92,7 @@ cachedFetchData = entry.value.data // 응답에는 오래된 값을 바로 쓴�
 
 stale-while-revalidate 방식이에요. 만료된 항목은 오래된 값으로 바로 응답하고, 새 값은 따로 받아 와요. 결과를 서버 캐시에 다시 저장하는 소비자(`'use cache'` 안 등)일 때만 새 값을 기다려요.
 
-그럼 요청을 기다리게 만드는 진짜 미스는 언제 생길까요? 그 파드에 그 URL의 파일이 아예 없을 때, 즉 그 파드가 그 URL을 처음 볼 때뿐이에요.
+그럼 요청을 기다리게 만드는 진짜 미스는 언제 생길까요? 크게 두 경우예요. 하나는 그 파드에 그 URL의 파일이 아예 없을 때, 즉 그 파드가 그 URL을 처음 볼 때예요. 다른 하나는 `revalidateTag`로 태그를 무효화했을 때예요. 이때는 오래된 값을 주지 않고 바로 새로 받아요([file-system-cache.ts#L430](https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/lib/incremental-cache/file-system-cache.ts#L430)). 태그 무효화는 일부러 부르는 것이니, 이 글에서는 첫 번째 경우를 따라가 볼게요.
 
 이렇게 놓고 보면 두 가지 비용이 서로 다른 것에 묶여 있어요.
 
@@ -101,7 +101,7 @@ stale-while-revalidate 방식이에요. 만료된 항목은 오래된 값으로 
 | 백엔드 호출 수 (갱신 포함) | TTL, 파드 수 |
 | 사용자가 기다리는 미스 | 파드가 그 URL을 처음 보는 횟수 = 파드 수 × 파드 교체(배포) 횟수 |
 
-TTL을 늘리면 백엔드 호출은 줄지만, 배포 직후 백엔드를 기다리는 요청이 늘어나는 건 막지 못해요. 새 파드에는 오래된 항목조차 없으니까요. 그 요청 한 건의 비용은 저희 서비스 기준 백엔드 조회 시간(p50 44ms) 정도라 크진 않지만, 파드 수와 배포 횟수만큼 반복돼요.
+TTL을 늘리면 백엔드 호출은 줄지만, 배포 직후 백엔드를 기다리는 요청이 늘어나는 건 막지 못해요. 새 파드에는 오래된 항목조차 없으니까요. 그 요청 한 건의 비용은 백엔드 응답 시간 한 번이라 크진 않을 수 있지만, 파드 수와 배포 횟수만큼 반복돼요.
 
 ## 적중률을 식으로 놓고 보면
 
@@ -177,15 +177,80 @@ if (
 
 그리고 `cacheMaxMemorySize: 0`도 함께 고민해야 해요. 문서는 공유 핸들러를 쓸 때 0으로 두라고 하는데, 그러면 모든 읽기가 네트워크를 타요. 앞에 로컬 메모리를 두면 빠르지만, 다른 파드에서 무효화한 값을 잠깐 볼 수 있어요. 무엇을 포기할지 정해야 해요.
 
-## 직접 확인해 보려면
+## 직접 돌려 보면
 
-기본 핸들러가 어떻게 동작하는지는 환경 변수 하나로 볼 수 있어요.
+지금까지의 이야기를 최소한의 앱으로 직접 확인해 봤어요. Next.js 16.4.6에 페이지 하나만 있는 앱이에요.
 
-```bash
-NEXT_PRIVATE_DEBUG_CACHE=1 node .next/standalone/server.js
+```jsx
+// next.config.mjs
+export default { output: 'standalone' }
+
+// app/posts/[id]/page.jsx
+import { cookies } from 'next/headers'
+
+export default async function Page({ params }) {
+  await cookies() // 요청마다 렌더하게 만들어서 fetch 캐시만 남긴다
+  const { id } = await params
+  const res = await fetch(`https://jsonplaceholder.typicode.com/posts/${id}`, {
+    next: { revalidate: 60 * 60 * 24 },
+  })
+  const post = await res.json()
+  return <h1>{post.title}</h1>
+}
 ```
 
-`FileSystemCache: using memory store for fetch cache` 같은 로그가 찍혀요. 파드 안에서 `du -sh .next/cache/fetch-cache`를 재 보면 디스크가 얼마나 찼는지도 바로 보여요.
+먼저 빌드 결과부터 볼게요. `.next`에는 `cache`가 있는데, standalone 쪽에는 없어요.
+
+```text
+.next/             app-path-routes-manifest.json BUILD_ID cache diagnostics ... server standalone static
+.next/standalone/.next/   app-path-routes-manifest.json BUILD_ID ... server
+```
+
+이제 Next 내부 디버그 플래그를 켜고 띄워요. 공식 문서에 없는 내부용 플래그라 버전에 따라 바뀔 수 있어요.
+
+```bash
+cd .next/standalone
+NEXT_PRIVATE_DEBUG_CACHE=1 node server.js
+```
+
+세 가지 상황을 차례로 만들어 봤어요. standalone 폴더를 두 벌 복사해서 하나는 "같은 디스크로 재시작"에, 하나는 "새 컨테이너"에 썼어요.
+
+| 상황 | 요청 | 응답 시간 | 캐시 로그 |
+| --- | --- | --- | --- |
+| 처음 띄운 서버 | `/posts/1` | 0.51초 | `get … false` → `set …` |
+| | `/posts/1` 다시 | 0.01초 | `get … true` |
+| | `/posts/2` | 0.07초 | `get … false` → `set …` |
+| 같은 디스크로 재시작 | `/posts/1` | 0.05초 | `get … false` (`set` 없음) |
+| 새 복사본 (빈 디스크) | `/posts/1` | 0.69초 | `get … false` → `set …` |
+| | `/posts/1` 다시 | 0.01초 | `get … true` |
+
+실제 로그는 이렇게 찍혀요. 첫 서버에서 같은 페이지를 두 번 요청했을 때예요.
+
+```text
+FileSystemCache: get b08a5a42ad67…556f4b [] FETCH false
+FileSystemCache: set b08a5a42ad67…556f4b
+FileSystemCache: get b08a5a42ad67…556f4b [] FETCH true
+```
+
+첫 요청 뒤에는 디스크에 파일이 생겨요. 파일 이름이 로그의 캐시 키예요.
+
+```text
+$ find .next/cache -type f
+.next/cache/fetch-cache/b08a5a42ad67…556f4b
+.next/cache/fetch-cache/90790f21a8bf…5df12
+```
+
+여기서 헷갈리기 쉬운 줄이 하나 있어요. 같은 디스크로 재시작한 뒤의 `get … false`예요. 이 로그만 보면 캐시를 못 찾은 것 같지만, 뒤에 `set`이 없고 응답도 0.05초로 빨라요.
+
+소스를 보면 이유가 있어요. 이 로그의 `true/false`는 메모리 LRU에서 찾았는지만 알려 주고, 디스크를 읽기 전에 찍혀요([file-system-cache.ts#L150](https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/lib/incremental-cache/file-system-cache.ts#L150)). 재시작으로 메모리는 비었지만 디스크에서 찾았으니 원본을 다시 받을 필요가 없었던 거죠. 진짜 미스인지는 `get … false` 다음에 `set`이 따라오는지로 봐야 해요.
+
+이 결과가 앞의 이야기를 그대로 보여 줘요.
+
+- 프로세스를 다시 띄우는 것만으로는 캐시가 사라지지 않아요. 디스크가 남아 있으면 이어서 써요.
+- 캐시를 비우는 건 디스크가 바뀌는 순간이에요. 새 컨테이너는 이미지에서 시작하고, 이미지에는 `.next/cache`가 없어요.
+- 컨테이너 배포에서 배포는 곧 새 컨테이너라서, 모든 파드가 "새 복사본" 줄에서 다시 시작해요.
+
+응답 시간은 로컬 PC에서 외부 API를 부른 값이라 크기보다는 차이만 봐 주세요. 첫 요청에는 서버가 처음 뜰 때의 준비 시간도 섞여 있어요. 디스크가 얼마나 찼는지는 `du -sh .next/cache/fetch-cache`로 볼 수 있고, 모노레포에서 standalone으로 띄웠다면 `apps/<앱>/.next/cache/fetch-cache`예요.
 
 ## 마치며
 
