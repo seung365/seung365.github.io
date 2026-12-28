@@ -89,7 +89,7 @@ onMount(async () => {
     {#each groups as group}
         <div>
             <div class="flex flex-row w-full items-center h-[3.75rem]">
-                <div class="w-[15%] md:w-[10%] transition text-2xl font-bold text-right text-75">
+                <div class="w-[15%] md:w-[10%] transition text-xl md:text-2xl font-bold whitespace-nowrap text-right text-75">
                     {group.year}
                 </div>
                 <div class="w-[15%] md:w-[10%]">
